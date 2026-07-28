@@ -1,8 +1,5 @@
-const {
-  SlashCommandBuilder,
-  PermissionFlagsBits,
-  ChannelType,
-} = require("discord.js");
+const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require("discord.js");
+const { errorReply, ephemeralReply } = require("../../utils/replies");
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -18,42 +15,25 @@ module.exports = {
       option
         .setName("channel")
         .setDescription("The channel to send the message in")
-        .addChannelTypes(ChannelType.GuildText) // Only text channels
+        .addChannelTypes(ChannelType.GuildText)
         .setRequired(false)
     )
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages), // optional permission check for invoker
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
 
   async execute(interaction) {
     const message = interaction.options.getString("message");
-    const channel =
-      interaction.options.getChannel("channel") || interaction.channel;
+    const channel = interaction.options.getChannel("channel") || interaction.channel;
 
-    // Check if bot can send messages in the target channel
-    if (
-      !channel
-        .permissionsFor(interaction.guild.members.me)
-        .has(PermissionFlagsBits.SendMessages)
-    ) {
-      return interaction.reply({
-        content:
-          "❌ I do not have permission to send messages in that channel.",
-        flags: 64, // Ephemeral
-      });
+    if (!channel.permissionsFor(interaction.guild.members.me).has(PermissionFlagsBits.SendMessages)) {
+      return errorReply(interaction, "I do not have permission to send messages in that channel.");
     }
 
     try {
       await channel.send(message);
-
-      await interaction.reply({
-        content: `✅ Message sent in ${channel.toString()}`,
-        flags: 64, // Ephemeral
-      });
+      await ephemeralReply(interaction, { content: `✅ Message sent in ${channel.toString()}` });
     } catch (err) {
-      console.error(err);
-      await interaction.reply({
-        content: "❌ Failed to send the message.",
-        flags: 64, // Ephemeral
-      });
+      console.error("Failed to send message via /say:", err);
+      await errorReply(interaction, "Failed to send the message.");
     }
   },
 };

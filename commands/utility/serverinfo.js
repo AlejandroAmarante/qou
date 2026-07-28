@@ -1,4 +1,6 @@
-const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
+const { SlashCommandBuilder, MessageFlags } = require("discord.js");
+const { buildEmbed } = require("../../utils/embeds");
+const { colors } = require("../../config");
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -7,11 +9,11 @@ module.exports = {
   async execute(interaction) {
     const { guild } = interaction;
 
-    const embed = new EmbedBuilder()
-      .setColor(0x1abc9c)
-      .setTitle("🏰 Server Info")
-      .setThumbnail(guild.iconURL({ dynamic: true, size: 1024 }))
-      .addFields(
+    const embed = buildEmbed({
+      color: colors.teal,
+      title: "🏰 Server Info",
+      thumbnail: guild.iconURL({ size: 1024 }),
+      fields: [
         { name: "📛 Name", value: guild.name, inline: true },
         { name: "🆔 ID", value: guild.id, inline: true },
         { name: "👑 Owner", value: `<@${guild.ownerId}>`, inline: true },
@@ -22,14 +24,11 @@ module.exports = {
           inline: true,
         },
         { name: "🌍 Region", value: guild.preferredLocale, inline: true },
-        {
-          name: "💬 Channels",
-          value: `${guild.channels.cache.size}`,
-          inline: true,
-        },
-        { name: "🎭 Roles", value: `${guild.roles.cache.size}`, inline: true }
-      )
+        { name: "💬 Channels", value: `${guild.channels.cache.size}`, inline: true },
+        { name: "🎭 Roles", value: `${guild.roles.cache.size}`, inline: true },
+      ],
+    });
 
-    await interaction.reply({ embeds: [embed], flags: 64 });
+    await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   },
 };

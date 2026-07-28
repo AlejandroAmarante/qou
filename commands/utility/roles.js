@@ -1,4 +1,6 @@
-const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
+const { SlashCommandBuilder, MessageFlags } = require("discord.js");
+const { buildEmbed } = require("../../utils/embeds");
+const { colors } = require("../../config");
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -10,11 +12,19 @@ module.exports = {
       .map((r) => r.name)
       .join(", ");
 
-    const embed = new EmbedBuilder()
-      .setColor(0x9b59b6)
-      .setTitle("🎭 Server Roles")
-      .setDescription(roles.length > 0 ? roles : "No roles found.");
+    // Embed descriptions cap out at 4096 characters — servers with a
+    // very large number of roles could otherwise hit that limit and fail.
+    let description = roles.length > 0 ? roles : "No roles found.";
+    if (description.length > 4096) {
+      description = description.slice(0, 4093) + "...";
+    }
 
-    await interaction.reply({ embeds: [embed], flags: 64 });
+    const embed = buildEmbed({
+      color: colors.moderation,
+      title: "🎭 Server Roles",
+      description,
+    });
+
+    await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   },
 };

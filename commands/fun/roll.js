@@ -1,6 +1,10 @@
-const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
+const { SlashCommandBuilder } = require("discord.js");
+const { buildEmbed, requesterFooter } = require("../../utils/embeds");
+const { colors } = require("../../config");
+const { errorReply } = require("../../utils/replies");
 
 module.exports = {
+  cooldown: 3,
   data: new SlashCommandBuilder()
     .setName("roll")
     .setDescription("Roll dice (e.g. 2d6).")
@@ -11,48 +15,36 @@ module.exports = {
         .setRequired(false)
     ),
   async execute(interaction) {
-    let dice = interaction.options.getString("dice") || "1d6";
-    const match = dice.match(/(\d*)d(\d+)/);
+    const dice = interaction.options.getString("dice") || "1d6";
+    const match = /^(\d*)d(\d+)$/.exec(dice.trim());
 
     if (!match) {
-      return interaction.reply({
-        content: "❌ Invalid dice format. Use XdY (e.g. 2d6).",
-        flags: 64, // Ephemeral
-      });
+      return errorReply(interaction, "Invalid dice format. Use XdY (e.g. 2d6).");
     }
 
-    let rolls = parseInt(match[1]) || 1;
-    const sides = parseInt(match[2]);
+    let rolls = parseInt(match[1], 10) || 1;
+    const sides = parseInt(match[2], 10);
 
+    if (sides < 1) {
+      return errorReply(interaction, "Dice must have at least 1 side.");
+    }
+    if (sides > 1000) {
+      return errorReply(interaction, "Too many sides! Max is 1000.");
+    }
     if (rolls > 20) rolls = 20; // prevent spam
-    if (sides > 1000)
-      return interaction.reply({
-        content: "❌ Too many sides! Max is 1000.",
-        flags: 64, // Ephemeral
-      });
 
-    const results = [];
-    for (let i = 0; i < rolls; i++) {
-      results.push(Math.floor(Math.random() * sides) + 1);
-    }
+    const results = Array.from({ length: rolls }, () => Math.floor(Math.random() * sides) + 1);
 
-    const embed = new EmbedBuilder()
-      .setColor(0x33cc33)
-      .setTitle("🎲 Dice Roll")
-      .addFields(
+    const embed = buildEmbed({
+      color: colors.success,
+      title: "🎲 Dice Roll",
+      fields: [
         { name: "Rolls", value: dice, inline: true },
         { name: "Results", value: results.join(", "), inline: true },
-        {
-          name: "Total",
-          value: `${results.reduce((a, b) => a + b, 0)}`,
-          inline: true,
-        }
-      )
-      .setFooter({
-        text: `Requested by ${interaction.user.tag}`,
-        iconURL: interaction.user.displayAvatarURL(),
-      })
-      .setTimestamp();
+        { name: "Total", value: `${results.reduce((a, b) => a + b, 0)}`, inline: true },
+      ],
+      footer: requesterFooter(interaction),
+    });
 
     await interaction.reply({ embeds: [embed] });
   },

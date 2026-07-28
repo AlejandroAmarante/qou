@@ -1,33 +1,31 @@
-const {
-  SlashCommandBuilder,
-  EmbedBuilder
-} = require("discord.js");
+const { SlashCommandBuilder, MessageFlags } = require("discord.js");
+const { buildEmbed } = require("../../utils/embeds");
+const { colors } = require("../../config");
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("ping")
     .setDescription("Check the bot's latency and API response time."),
   async execute(interaction) {
-    // Defer reply so we can measure latency, make it ephemeral
-    const sent = await interaction.deferReply({
-      flags: 64, // Ephemeral
-    });
+    // Timed locally rather than relying on the shape of deferReply()'s
+    // return value (which varies across discord.js versions/options) —
+    // this measures the round-trip time for the defer call itself.
+    const start = Date.now();
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const apiLatency = Date.now() - start;
 
-    // Calculate latencies
-    const apiLatency = Date.now() - sent.createdTimestamp;
     const wsPing = interaction.client.ws.ping;
 
-    // Create embed
-    const embed = new EmbedBuilder()
-      .setColor(0x00ffcc)
-      .setTitle("🏓 Pong!")
-      .setDescription("Latency check results:")
-      .addFields(
+    const embed = buildEmbed({
+      color: colors.primary,
+      title: "🏓 Pong!",
+      description: "Latency check results:",
+      fields: [
         { name: "📡 API Latency", value: `${apiLatency}ms`, inline: true },
-        { name: "⚡ WebSocket Ping", value: `${wsPing}ms`, inline: true }
-      )
+        { name: "⚡ WebSocket Ping", value: `${wsPing}ms`, inline: true },
+      ],
+    });
 
-    // Edit the deferred reply with the embed
     await interaction.editReply({ embeds: [embed] });
   },
 };

@@ -1,4 +1,6 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require("discord.js");
+const { errorReply, ephemeralReply } = require("../../utils/replies");
+const { canModerate } = require("../../utils/moderation");
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -10,21 +12,39 @@ module.exports = {
         .setDescription("The member to kick")
         .setRequired(true)
     )
+    .addStringOption((option) =>
+      option
+        .setName("reason")
+        .setDescription("Reason for the kick")
+        .setRequired(false)
+    )
     .setDefaultMemberPermissions(PermissionFlagsBits.KickMembers)
     .setDMPermission(false),
 
   async execute(interaction) {
-    const target = interaction.options.getUser("target");
-    const member = await interaction.guild.members.fetch(target.id);
+    // getMember() resolves via cache/API and returns null rather than
+    // throwing if the user isn't in the guild — the original getUser() +
+    // unguarded fetch() would throw an unhandled rejection in that case.
+    const target = interaction.options.getMember("target");
+    const reason = interaction.options.getString("reason") || "No reason provided";
 
-    if (!member.kickable) {
-      return interaction.reply({
-        content: "❌ I can't kick this user.",
-        flags: 64,
-      });
+    const check = canModerate(interaction, target);
+    if (!check.allowed) {
+      return errorReply(interaction, check.reason);
     }
 
-    await member.kick();
-    await interaction.reply({ content: `✅ Kicked ${target.tag}`, flags: 64 });
+    if (!target.kickable) {
+      return errorReply(interaction, "I can't kick this user.");
+    }
+
+    try {
+      await target.kick(reason);
+      await ephemeralReply(interaction, {
+        content: `✅ Kicked ${target.user.tag} | Reason: ${reason}`,
+      });
+    } catch (err) {
+      console.error("Failed to kick member:", err);
+      await errorReply(interaction, "Failed to kick the user.");
+    }
   },
 };

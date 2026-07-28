@@ -1,8 +1,7 @@
-const {
-  SlashCommandBuilder,
-  EmbedBuilder,
-  PermissionsBitField,
-} = require("discord.js");
+const { SlashCommandBuilder, PermissionsBitField, MessageFlags } = require("discord.js");
+const { buildEmbed } = require("../../utils/embeds");
+const { colors } = require("../../config");
+const { errorReply } = require("../../utils/replies");
 
 const permissionCategories = {
   "General Permissions": [
@@ -55,34 +54,30 @@ module.exports = {
     const target = interaction.options.getMember("user");
 
     if (!target) {
-      return interaction.reply({
-        content: "❌ Could not find that member.",
-        ephemeral: true,
-      });
+      return errorReply(interaction, "Could not find that member.");
     }
 
     const perms = target.permissions;
 
-    const fields = Object.entries(permissionCategories).map(
-      ([category, permsArray]) => {
-        const value = permsArray
-          .map(
-            (p) =>
-              `${
-                perms.has(PermissionsBitField.Flags[p]) ? "✅" : "❌"
-              } ${p.replace(/([A-Z])/g, " $1")}`
-          )
-          .join("\n");
-        return { name: category, value, inline: true };
-      }
-    );
+    const fields = Object.entries(permissionCategories).map(([category, permsArray]) => {
+      const value = permsArray
+        .map(
+          (p) =>
+            `${perms.has(PermissionsBitField.Flags[p]) ? "✅" : "❌"} ${p
+              .replace(/([A-Z])/g, " $1")
+              .trim()}`
+        )
+        .join("\n");
+      return { name: category, value, inline: true };
+    });
 
-    const embed = new EmbedBuilder()
-      .setTitle(`Permissions for ${target.user.tag}`)
-      .setThumbnail(target.user.displayAvatarURL({ dynamic: true, size: 1024 }))
-      .setColor("#5865F2")
-      .addFields(fields)
+    const embed = buildEmbed({
+      color: colors.brand,
+      title: `Permissions for ${target.user.tag}`,
+      thumbnail: target.user.displayAvatarURL({ size: 1024 }),
+      fields,
+    });
 
-    await interaction.reply({ embeds: [embed], ephemeral: true });
+    await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   },
 };

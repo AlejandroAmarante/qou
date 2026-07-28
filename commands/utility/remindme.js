@@ -1,4 +1,8 @@
-const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
+const { SlashCommandBuilder, MessageFlags } = require("discord.js");
+const { buildEmbed } = require("../../utils/embeds");
+const { colors, limits } = require("../../config");
+const { parseDuration } = require("../../utils/time");
+const { errorReply } = require("../../utils/replies");
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -7,7 +11,7 @@ module.exports = {
     .addStringOption((option) =>
       option
         .setName("time")
-        .setDescription("Time (e.g. 10s, 5m, 2h)")
+        .setDescription("Time (e.g. 10s, 5m, 2h, 1d)")
         .setRequired(true)
     )
     .addStringOption((option) =>
@@ -20,30 +24,28 @@ module.exports = {
     const time = interaction.options.getString("time");
     const message = interaction.options.getString("message");
 
-    // Convert shorthand time to ms
-    const match = time.match(/(\d+)(s|m|h)/);
-    if (!match) {
-      return interaction.reply({
-        content: "❌ Invalid time format. Use `10s`, `5m`, or `2h`.",
-        flags: 64,
-      });
+    const ms = parseDuration(time);
+
+    if (ms === null) {
+      return errorReply(interaction, "Invalid time format. Use `10s`, `5m`, `2h`, or `1d`.");
     }
 
-    const value = parseInt(match[1]);
-    const unit = match[2];
-    let ms = 0;
+    if (ms > limits.maxReminderMs) {
+      return errorReply(interaction, "That reminder is too far out — max is about 24 days.");
+    }
 
-    if (unit === "s") ms = value * 1000;
-    else if (unit === "m") ms = value * 60 * 1000;
-    else if (unit === "h") ms = value * 60 * 60 * 1000;
+    const embed = buildEmbed({
+      color: colors.warning,
+      title: "⏰ Reminder Set",
+      description: `I'll remind you in **${time}**:\n> ${message}`,
+    });
 
-    const embed = new EmbedBuilder()
-      .setColor(0xe67e22)
-      .setTitle("⏰ Reminder Set")
-      .setDescription(`I'll remind you in **${time}**:\n> ${message}`);
+    await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
 
-    await interaction.reply({ embeds: [embed], flags: 64 });
-
+    // Note: reminders live only in memory and are lost on restart. For a
+    // bot with a lot of reminders in flight, moving this to the same
+    // JSON-backed store used for warnings (see utils/database.js) and
+    // rescheduling on startup would be the next step.
     setTimeout(async () => {
       try {
         await interaction.user.send(`⏰ Reminder: ${message}`);

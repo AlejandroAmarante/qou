@@ -1,4 +1,6 @@
-const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
+const { SlashCommandBuilder, MessageFlags } = require("discord.js");
+const { buildEmbed, requesterFooter } = require("../../utils/embeds");
+const { colors } = require("../../config");
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -13,20 +15,17 @@ module.exports = {
 
   async execute(interaction) {
     const user = interaction.options.getUser("user");
-    const member = await interaction.guild.members
-      .fetch(user.id)
-      .catch(() => null);
+    const member = await interaction.guild.members.fetch(user.id).catch(() => null);
 
-    const embed = new EmbedBuilder()
-      .setColor("#5865F2") // Discord blurple
-      .setTitle(`${user.username}'s Information`)
-      .setThumbnail(user.displayAvatarURL({ dynamic: true, size: 1024 }))
-      .addFields(
+    const embed = buildEmbed({
+      color: colors.brand,
+      title: `${user.username}'s Information`,
+      thumbnail: user.displayAvatarURL({ size: 1024 }),
+      fields: [
         { name: "Username", value: user.username, inline: true },
         {
           name: "Tag",
-          value:
-            user.discriminator === "0" ? "@" + user.username : `${user.tag}`,
+          value: user.discriminator === "0" ? "@" + user.username : `${user.tag}`,
           inline: true,
         },
         { name: "User ID", value: user.id, inline: false },
@@ -37,21 +36,13 @@ module.exports = {
         },
         {
           name: "Joined Server",
-          value: member
-            ? `<t:${Math.floor(member.joinedTimestamp / 1000)}:F>`
-            : "Not found",
+          value: member ? `<t:${Math.floor(member.joinedTimestamp / 1000)}:F>` : "Not found",
           inline: false,
-        }
-      )
-      .setFooter({
-        text: `Requested by ${interaction.user.tag}`,
-        iconURL: interaction.user.displayAvatarURL(),
-      })
-      .setTimestamp();
-
-    await interaction.reply({
-      embeds: [embed],
-      flags: 64, // ephemeral
+        },
+      ],
+      footer: requesterFooter(interaction),
     });
+
+    await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   },
 };

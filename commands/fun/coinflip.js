@@ -1,21 +1,19 @@
-const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
+const { SlashCommandBuilder } = require("discord.js");
+const { buildEmbed, requesterFooter } = require("../../utils/embeds");
+const { colors } = require("../../config");
 
 module.exports = {
-  data: new SlashCommandBuilder()
-    .setName("coinflip")
-    .setDescription("Flip a coin."),
+  cooldown: 3,
+  data: new SlashCommandBuilder().setName("coinflip").setDescription("Flip a coin."),
   async execute(interaction) {
     const result = Math.random() < 0.5 ? "Heads" : "Tails";
 
-    const embed = new EmbedBuilder()
-      .setColor(0xffff00)
-      .setTitle("🪙 Coin Flip")
-      .setDescription(`The coin landed on **${result}**!`)
-      .setFooter({
-        text: `Requested by ${interaction.user.tag}`,
-        iconURL: interaction.user.displayAvatarURL(),
-      })
-      .setTimestamp();
+    const embed = buildEmbed({
+      color: colors.gold,
+      title: "🪙 Coin Flip",
+      description: `The coin landed on **${result}**!`,
+      footer: requesterFooter(interaction),
+    });
 
     await interaction.reply({ embeds: [embed] });
   },

@@ -1,4 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require("discord.js");
+const { errorReply, ephemeralReply } = require("../../utils/replies");
+const { canModerate } = require("../../utils/moderation");
+const { limits } = require("../../config");
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -27,77 +30,33 @@ module.exports = {
   async execute(interaction) {
     const target = interaction.options.getMember("target");
     const minutes = interaction.options.getInteger("minutes");
-    const reason =
-      interaction.options.getString("reason") || "No reason provided";
+    const reason = interaction.options.getString("reason") || "No reason provided";
 
-    // Basic validation
-    if (!target) {
-      return interaction.reply({
-        content: "❌ Could not find that user.",
-        flags: 64, // Ephemeral
-      });
+    const check = canModerate(interaction, target);
+    if (!check.allowed) {
+      return errorReply(interaction, check.reason);
     }
 
-    if (target.id === interaction.user.id) {
-      return interaction.reply({
-        content: "❌ You cannot mute yourself.",
-        flags: 64, // Ephemeral
-      });
+    if (minutes < 1 || minutes > limits.maxTimeoutMinutes) {
+      return errorReply(
+        interaction,
+        `Minutes must be between 1 and ${limits.maxTimeoutMinutes} (Discord's 28-day timeout cap).`
+      );
     }
 
-    if (target.id === interaction.guild.ownerId) {
-      return interaction.reply({
-        content: "❌ You cannot mute the server owner.",
-        flags: 64, // Ephemeral
-      });
+    if (!interaction.guild.members.me.permissions.has(PermissionFlagsBits.ModerateMembers)) {
+      return errorReply(interaction, "I do not have permission to mute members.");
     }
-
-    // Check role position
-    if (
-      target.roles.highest.position >= interaction.member.roles.highest.position
-    ) {
-      return interaction.reply({
-        content: "❌ That member has a higher or equal role to you.",
-        flags: 64, // Ephemeral
-      });
-    }
-
-    // Check bot permissions
-    if (
-      !interaction.guild.members.me.permissions.has(
-        PermissionFlagsBits.ModerateMembers
-      )
-    ) {
-      return interaction.reply({
-        content: "❌ I do not have permission to mute members.",
-        flags: 64, // Ephemeral
-      });
-    }
-
-    const ms = minutes * 60 * 1000;
 
     try {
-      await target.timeout(ms, reason);
+      await target.timeout(minutes * 60 * 1000, reason);
 
-      // Reply with withResponse to avoid fetchReply deprecation
-      await interaction.reply({
+      await ephemeralReply(interaction, {
         content: `✅ ${target.user.tag} has been muted for **${minutes}** minutes.\n📝 Reason: ${reason}`,
-        flags: 64, // Ephemeral
-        withResponse: true,
       });
     } catch (err) {
-      console.error(err);
-      if (interaction.deferred || interaction.replied) {
-        await interaction.editReply({
-          content: "❌ Failed to mute the user.",
-          flags: 64, // Ephemeral
-        });
-      } else {
-        await interaction.reply({
-          content: "❌ Failed to mute the user.",
-          flags: 64, // Ephemeral
-        });
-      }
+      console.error("Failed to mute member:", err);
+      await errorReply(interaction, "Failed to mute the user.");
     }
   },
 };

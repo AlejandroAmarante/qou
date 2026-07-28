@@ -1,10 +1,12 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require("discord.js");
+const { errorReply } = require("../../utils/replies");
+const { addWarning } = require("../../utils/database");
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("warn")
     .setDescription("Warn a member.")
-    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers) // Mod perms
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
     .addUserOption((option) =>
       option
         .setName("user")
@@ -20,54 +22,38 @@ module.exports = {
 
   async execute(interaction) {
     const target = interaction.options.getUser("user");
-    const reason =
-      interaction.options.getString("reason") || "No reason provided";
+    const reason = interaction.options.getString("reason") || "No reason provided";
 
-    // Prevent warning yourself or the bot
     if (target.id === interaction.user.id) {
-      return interaction.reply({
-        content: "🚫 You cannot warn yourself.",
-        flags: 64, // ephemeral
-      });
+      return errorReply(interaction, "You cannot warn yourself.");
     }
     if (target.id === interaction.client.user.id) {
-      return interaction.reply({
-        content: "🚫 You cannot warn the bot.",
-        flags: 64,
-      });
+      return errorReply(interaction, "You cannot warn the bot.");
     }
 
-    // Get guild member to check if they can be moderated
-    const member = await interaction.guild.members
-      .fetch(target.id)
-      .catch(() => null);
+    const member = await interaction.guild.members.fetch(target.id).catch(() => null);
     if (!member) {
-      return interaction.reply({
-        content: "🚫 That user is not in this server.",
-        flags: 64,
-      });
+      return errorReply(interaction, "That user is not in this server.");
     }
     if (!member.moderatable) {
-      return interaction.reply({
-        content: "🚫 I cannot warn that user due to role hierarchy.",
-        flags: 64,
-      });
+      return errorReply(interaction, "I cannot warn that user due to role hierarchy.");
     }
 
-    // Send confirmation in channel
-    await interaction.reply({
-      content: `⚠️ <@${target.id}> has been warned. Reason: **${reason}**`,
+    const history = addWarning(interaction.guild.id, target.id, {
+      reason,
+      moderatorId: interaction.user.id,
     });
 
-    // Optional: Send DM to user
+    // Intentionally not ephemeral — a warning is meant to be visible in
+    // the channel for accountability, unlike other moderation actions.
+    await interaction.reply({
+      content: `⚠️ <@${target.id}> has been warned (warning #${history.length}). Reason: **${reason}**`,
+    });
+
     try {
-      await target.send(
-        `⚠️ You have been warned in **${interaction.guild.name}**. Reason: ${reason}`
-      );
+      await target.send(`⚠️ You have been warned in **${interaction.guild.name}**. Reason: ${reason}`);
     } catch {
       // User has DMs disabled or blocked the bot
     }
-
-    // TODO: Save warning to a database or file
   },
 };
